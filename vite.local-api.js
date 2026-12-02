@@ -1,3 +1,4 @@
+import healthHandler from './api/health.js';
 import invitationHandler from './api/invitations.js';
 
 function createResponseAdapter(response) {
@@ -45,6 +46,9 @@ export function localInvitationApi() {
     configureServer(server) {
       // Local-only memory storage makes the live Vite preview useful without credentials.
       process.env.ALLOW_EPHEMERAL_STORAGE ||= 'true';
+      server.middlewares.use('/api/health', async (request, response) => {
+        await healthHandler(request, createResponseAdapter(response));
+      });
       server.middlewares.use('/api/invitations', async (request, response) => {
         try {
           request.body = await readBody(request);

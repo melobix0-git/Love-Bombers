@@ -2,6 +2,7 @@ const memoryStore = globalThis.__loveBomberMemoryStore || new Map();
 globalThis.__loveBomberMemoryStore = memoryStore;
 
 const STORAGE_PREFIX = 'love-bomber:invitation:';
+const STORAGE_TIMEOUT_MS = 8_000;
 
 export class StorageNotConfiguredError extends Error {
   constructor() {
@@ -11,13 +12,13 @@ export class StorageNotConfiguredError extends Error {
 }
 
 function getRedisConfig() {
-  const url = process.env.UPSTASH_REDIS_REST_URL?.replace(/\/$/, '');
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  const url = process.env.UPSTASH_REDIS_REST_URL?.trim().replace(/\/$/, '');
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
   return url && token ? { url, token } : null;
 }
 
 function canUseMemoryStorage() {
-  return process.env.ALLOW_EPHEMERAL_STORAGE === 'true' && !process.env.VERCEL;
+  return process.env.ALLOW_EPHEMERAL_STORAGE?.trim().toLowerCase() === 'true' && !process.env.VERCEL;
 }
 
 async function runRedisCommand(command) {
@@ -27,20 +28,31 @@ async function runRedisCommand(command) {
     return null;
   }
 
-  const response = await fetch(config.url, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${config.token}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(command),
-  });
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), STORAGE_TIMEOUT_MS);
 
-  const result = await response.json().catch(() => ({}));
-  if (!response.ok || result.error) {
-    throw new Error(result.error || 'Invitation storage request failed.');
+  try {
+    const response = await fetch(config.url, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${config.token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(command),
+      signal: controller.signal,
+    });
+
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || result.error) {
+      throw new Error(result.error || 'Invitation storage request failed.');
+    }
+    return result.result;
+  } catch (error) {
+    if (error instanceof StorageNotConfiguredError) throw error;
+    throw new Error(`Invitation storage request failed: ${error?.message || error}`, { cause: error });
+  } finally {
+    clearTimeout(timeout);
   }
-  return result.result;
 }
 
 export function getInvitationTtlSeconds() {
@@ -79,4 +91,15 @@ export async function saveInvitation(id, value, ttlSeconds = getInvitationTtlSec
   if (!canUseMemoryStorage()) throw new StorageNotConfiguredError();
   memoryStore.set(key, { value, expiresAt: Date.now() + ttlSeconds * 1000 });
   return value;
+}
+
+export async function checkStorage() {
+  if (getRedisConfig()) {
+    const result = await runRedisCommand(['PING']);
+    if (result !== 'PONG') throw new Error('Upstash Redis did not respond to PING.');
+    return { provider: 'upstash', connected: true };
+  }
+
+  if (canUseMemoryStorage()) return { provider: 'memory', connected: true };
+  throw new StorageNotConfiguredError();
 }

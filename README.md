@@ -25,9 +25,9 @@ npm run preview   # Preview the built frontend
 
 Copy `.env.example` to `.env` and fill in server-side values:
 
-- `APP_URL` — public app URL used in automatic response emails.
+- `APP_URL` — public app URL used in invitation and automatic response emails.
 - `IMGBB_API_KEY` — optional server-side image upload key. It must never use the `VITE_` prefix.
-- `RESEND_API_KEY` and `RESEND_FROM_EMAIL` — optional automatic response email delivery.
+- `RESEND_API_KEY` and `RESEND_FROM_EMAIL` — optional Resend delivery for direct invitation emails and automatic sender response notifications. Both are required for server-side delivery.
 - `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` — durable invitation storage in production.
 - `INVITATION_TTL_DAYS` — invitation retention period, defaulting to 30 days.
 - `ALLOW_EPHEMERAL_STORAGE=true` — local-only in-memory storage for development. Do not use this in production.
@@ -44,7 +44,8 @@ Never commit `.env` or credentials.
 - Private creator status links with editing and resend support
 - WhatsApp, native share, email handoff, QR codes, and Google Calendar
 - Original browser-generated celebration chime instead of bundled copyrighted music
-- Optional Resend email notifications
+- Resend invitation delivery when a recipient email is provided, with a mail-app fallback
+- Automatic Resend notifications to the sender when a response is saved
 - Local browser history with a clear-history control
 
 ## Production setup checklist
@@ -57,8 +58,9 @@ Never commit `.env` or credentials.
 6. If enabling automatic email, create a Resend project, verify a sending domain, and add `RESEND_API_KEY` and `RESEND_FROM_EMAIL`.
 7. Leave `ALLOW_EPHEMERAL_STORAGE` unset or false in production.
 8. Enable Vercel Web Analytics if you want the custom funnel events collected.
-9. Test invitation creation, public links, private status links, edit links, expiry, email, WhatsApp, social previews, and Google Calendar on the deployed domain.
-10. Revoke the old ImgBB credential that was previously committed to repository history.
+9. Check `https://your-domain.example/api/health`; it should report `storage.provider` as `upstash` and `storage.connected` as `true`.
+10. Test invitation creation, public links, private status links, edit links, expiry, direct recipient email, sender response email, WhatsApp, social previews, and Google Calendar on the deployed domain.
+11. Revoke the old ImgBB credential that was previously committed to repository history.
 
 WhatsApp currently uses click-to-chat links. Fully automatic WhatsApp notifications require a Meta WhatsApp Cloud API or Twilio account, approved message templates, and webhook handling; those are not required for the current flow.
 

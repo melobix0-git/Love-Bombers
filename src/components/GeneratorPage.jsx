@@ -105,8 +105,11 @@ export default function GeneratorPage({ initialData = null, editId = '', editTok
   const [step, setStep] = useState(1);
   const [generatedLink, setGeneratedLink] = useState('');
   const [statusLink, setStatusLink] = useState('');
+  const [manageToken, setManageToken] = useState(editToken);
+  const [emailStatus, setEmailStatus] = useState('');
   const [imagePreview, setImagePreview] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
+  const [isSendingEmail, setIsSendingEmail] = useState(false);
   const [isColorPickerOpen, setIsColorPickerOpen] = useState(false);
   const [error, setError] = useState('');
   const [recentInvitations, setRecentInvitations] = useState(() => getRecentInvitations());
@@ -180,9 +183,10 @@ export default function GeneratorPage({ initialData = null, editId = '', editTok
   };
 
   const createInvitation = async () => {
-    if (!validateStep(1) || !validateStep(2)) return '';
+    if (!validateStep(1) || !validateStep(2)) return null;
 
     setError('');
+    setEmailStatus('');
     setIsGenerating(true);
 
     try {
@@ -226,6 +230,7 @@ export default function GeneratorPage({ initialData = null, editId = '', editTok
         : '';
       setGeneratedLink(link);
       setStatusLink(privateStatusLink);
+      setManageToken(statusToken);
       if (privateStatusLink) {
         setRecentInvitations(saveRecentInvitation({
           id: invitationId,
@@ -243,10 +248,10 @@ export default function GeneratorPage({ initialData = null, editId = '', editTok
         dateMode: form.dateMode,
         hasPhoto: Boolean(form.imageData || form.imageUrl),
       });
-      return link;
+      return { link, token: statusToken, id: invitationId };
     } catch (createError) {
       setError(createError.message);
-      return '';
+      return null;
     } finally {
       setIsGenerating(false);
     }
@@ -261,15 +266,7 @@ export default function GeneratorPage({ initialData = null, editId = '', editTok
     await createInvitation();
   };
 
-  const sendViaEmailApp = async () => {
-    const link = generatedLink || await createInvitation();
-    if (!link) return;
-
-    const recipient = form.recipientEmail.trim();
-    if (recipient && !/^\S+@\S+\.\S+$/.test(recipient)) {
-      setError('Please enter a valid recipient email address.');
-      return;
-    }
+  const openEmailApp = (link, recipient) => {
     const subject = encodeURIComponent(`Hey ${form.crushName || 'there'}! You have a special invitation 💖`);
     const body = encodeURIComponent(
       `Hey ${form.crushName || 'there'}!\n\n` +
@@ -278,6 +275,60 @@ export default function GeneratorPage({ initialData = null, editId = '', editTok
       'I hope you say yes! 💕',
     );
     window.location.href = `mailto:${encodeURIComponent(recipient)}?subject=${subject}&body=${body}`;
+  };
+
+  const sendByEmail = async () => {
+    const result = generatedLink ? { link: generatedLink, token: manageToken } : await createInvitation();
+    if (!result?.link) return;
+
+    const recipient = form.recipientEmail.trim();
+    if (recipient && !/^\S+@\S+\.\S+$/.test(recipient)) {
+      setError('Please enter a valid recipient email address.');
+      return;
+    }
+
+    if (!recipient) {
+      openEmailApp(result.link, '');
+      return;
+    }
+
+    if (!result.token) {
+      setError('Create the invitation again before sending it by email.');
+      return;
+    }
+
+    setError('');
+    setEmailStatus('');
+    setIsSendingEmail(true);
+    try {
+      const response = await fetch('/api/invitations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'send_invitation_email',
+          id: result.id,
+          token: result.token,
+          recipientEmail: recipient,
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.success) {
+        if (['EMAIL_NOT_CONFIGURED', 'EMAIL_DELIVERY_FAILED'].includes(data.code)) {
+          setEmailStatus(`${data.error} Opening your email app instead.`);
+          openEmailApp(result.link, recipient);
+          return;
+        }
+        throw new Error(data.error || 'The invitation email could not be sent.');
+      }
+      setEmailStatus(`Invitation email sent to ${recipient}.`);
+      trackEvent('invitation_email_sent');
+    } catch (emailError) {
+      setEmailStatus('The email service is unavailable. Opening your email app instead.');
+      openEmailApp(result.link, recipient);
+      console.error(emailError);
+    } finally {
+      setIsSendingEmail(false);
+    }
   };
 
   return (
@@ -443,7 +494,7 @@ export default function GeneratorPage({ initialData = null, editId = '', editTok
                 <div className="form-section-heading">Optional direct sending</div>
                 <label htmlFor="recipient-email">Recipient email <span className="optional">(optional)</span></label>
                 <input id="recipient-email" type="email" placeholder="recipient@example.com" value={form.recipientEmail} onChange={(event) => updateField('recipientEmail', event.target.value)} />
-                <p className="field-help">The email button opens your own email app with the invitation ready to send.</p>
+                <p className="field-help">With an address, Love Bomber sends it through Resend. Without one, the button opens your email app with the invitation ready to send.</p>
 
                 <div className="review-summary">
                   <strong>Ready to send?</strong>
@@ -457,10 +508,11 @@ export default function GeneratorPage({ initialData = null, editId = '', editTok
                   <button className="btn submit-btn" style={{ background: form.color, color: foregroundColor }} type="submit" disabled={isGenerating}>
                     {isGenerating ? (editMode ? 'Saving changes…' : 'Creating your invitation…') : (editMode ? 'Save changes 💾' : 'Create invitation 📋')}
                   </button>
-                  <button type="button" className="btn email-btn" onClick={sendViaEmailApp} disabled={isGenerating}>
-                    Open email app ✉️
+                  <button type="button" className="btn email-btn" onClick={sendByEmail} disabled={isGenerating || isSendingEmail}>
+                    {isSendingEmail ? 'Sending invitation…' : 'Send by email ✉️'}
                   </button>
                 </div>
+                {emailStatus && <p className="form-success" role="status">{emailStatus}</p>}
               </div>
             )}
 

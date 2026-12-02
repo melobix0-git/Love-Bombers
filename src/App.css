@@ -719,6 +719,17 @@ body, html {
   text-align: left;
 }
 
+.form-success {
+  background: #effaf3;
+  border: 1px solid #a8d8b6;
+  border-radius: 8px;
+  color: #176b36;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  padding: 10px 12px;
+  text-align: left;
+}
+
 .checkbox-row {
   align-items: flex-start;
   display: flex;

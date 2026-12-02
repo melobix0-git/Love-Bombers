@@ -6,6 +6,7 @@ import {
   StorageNotConfiguredError,
 } from './_storage.js';
 import { enforceRateLimit, RateLimitError } from './_rate_limit.js';
+import { sendEmail } from './_email.js';
 
 const MAX_IMAGE_DATA_LENGTH = 3_500_000;
 const DEFAULT_COLOR = '#800020';
@@ -188,9 +189,29 @@ async function uploadImageToImgBB(imageData) {
   return safeImageUrl(result.data.url);
 }
 
-async function sendResponseEmail(invitation) {
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey || !invitation.senderEmail) return;
+function getInvitationUrl(invitationId, req) {
+  const configuredAppUrl = process.env.APP_URL?.trim().replace(/\/$/, '');
+  const appUrl = configuredAppUrl || getBaseUrl(req).replace(/\/$/, '');
+  return `${appUrl}/?id=${encodeURIComponent(invitationId)}`;
+}
+
+async function sendInvitationEmail(invitation, recipientEmail, req) {
+  const invitationUrl = getInvitationUrl(invitation.id, req);
+  const message = `${invitation.myName} created a personalized date invitation for you.`;
+  const customMessage = invitation.customMessage
+    ? `<blockquote>${escapeHtml(invitation.customMessage)}</blockquote>`
+    : '';
+  const html = `<p>${escapeHtml(message)}</p>${customMessage}<p><a href="${escapeHtml(invitationUrl)}">Open your invitation 💖</a></p><p>This invitation expires on ${escapeHtml(invitation.expiresAt)}.</p>`;
+
+  return sendEmail({
+    to: recipientEmail,
+    subject: `${invitation.myName} made you a date invitation 💖`,
+    html,
+  });
+}
+
+async function sendResponseEmail(invitation, req) {
+  if (!invitation.senderEmail) return { sent: false, status: 'no_sender_email' };
 
   const hasDate = invitation.selectedDate && invitation.selectedTime;
   const subject = invitation.status === 'declined'
@@ -201,29 +222,14 @@ async function sendResponseEmail(invitation) {
     : hasDate
       ? `${invitation.crushName} accepted! Your date is ${invitation.selectedDate} at ${invitation.selectedTime}.`
       : `${invitation.crushName} accepted! They are choosing a date and time now.`;
-  const appUrl = process.env.APP_URL?.replace(/\/$/, '');
-  const invitationUrl = appUrl ? `${appUrl}/?id=${encodeURIComponent(invitation.id)}` : '';
-  const html = `<p>${escapeHtml(message)}</p>${invitationUrl ? `<p><a href="${escapeHtml(invitationUrl)}">Open the invitation</a></p>` : '<p>Open your saved status link to see the latest details.</p>'}`;
-  const from = process.env.RESEND_FROM_EMAIL || 'Love Bomber <onboarding@resend.dev>';
+  const invitationUrl = getInvitationUrl(invitation.id, req);
+  const html = `<p>${escapeHtml(message)}</p><p><a href="${escapeHtml(invitationUrl)}">Open the invitation</a></p>`;
 
-  const response = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      from,
-      to: [invitation.senderEmail],
-      subject,
-      html,
-    }),
+  return sendEmail({
+    to: invitation.senderEmail,
+    subject,
+    html,
   });
-
-  if (!response.ok) {
-    const result = await response.text().catch(() => '');
-    console.error('Response email failed:', result);
-  }
 }
 
 function publicInvitation(invitation) {
@@ -270,6 +276,9 @@ async function createInvitation(body) {
   const crushName = text(body.crushName, 'Someone special', 80);
   const senderPhone = phone(body.senderPhone);
   const senderEmail = email(body.senderEmail);
+  if (body.senderEmail && !senderEmail) {
+    throw new ApiError(422, 'Enter a valid sender email address.', 'SENDER_EMAIL_INVALID');
+  }
   const customMessage = text(body.customMessage, '', 500);
   const dateMode = body.dateMode === 'suggestions' ? 'suggestions' : 'recipient';
   const dateOptions = normalizeDateOptions(body.dateOptions);
@@ -328,6 +337,10 @@ async function updateInvitation(body) {
     throw new ApiError(422, 'Add at least one date option or let the recipient choose.', 'DATE_OPTIONS_REQUIRED');
   }
 
+  const senderEmail = email(body.senderEmail);
+  if (body.senderEmail && !senderEmail) {
+    throw new ApiError(422, 'Enter a valid sender email address.', 'SENDER_EMAIL_INVALID');
+  }
   const imageUrl = body.imageData
     ? await uploadImageToImgBB(body.imageData)
     : safeImageUrl(body.imageUrl);
@@ -336,7 +349,7 @@ async function updateInvitation(body) {
     myName: text(body.senderName, invitation.myName, 80),
     crushName: text(body.crushName, invitation.crushName, 80),
     senderPhone: phone(body.senderPhone),
-    senderEmail: email(body.senderEmail),
+    senderEmail,
     meal: text(body.meal, invitation.meal, 100),
     place: text(body.place, invitation.place, 160),
     sound: ['none', DEFAULT_SOUND].includes(body.sound) ? body.sound : DEFAULT_SOUND,
@@ -356,7 +369,30 @@ async function updateInvitation(body) {
   return updated;
 }
 
-async function respondToInvitation(body) {
+async function sendInvitationEmailToRecipient(body, req) {
+  const id = text(body.id, '', 80);
+  const token = text(body.token, '', 160);
+  const recipientEmail = email(body.recipientEmail);
+  if (!id || !token) throw new ApiError(400, 'A private status token is required.');
+  if (!recipientEmail) throw new ApiError(422, 'Enter a valid recipient email address.', 'RECIPIENT_EMAIL_INVALID');
+
+  const invitation = await getInvitation(id);
+  if (!invitation || !hasValidManageToken(invitation, token)) {
+    throw new ApiError(403, 'That edit link is not valid.', 'EDIT_ACCESS_DENIED');
+  }
+  if (isExpired(invitation)) throw new ApiError(410, 'This invitation has expired.', 'INVITATION_EXPIRED');
+
+  const delivery = await sendInvitationEmail(invitation, recipientEmail, req);
+  if (delivery.status === 'not_configured') {
+    throw new ApiError(503, 'Email sending is not configured. Open your email app instead.', 'EMAIL_NOT_CONFIGURED');
+  }
+  if (!delivery.sent) {
+    throw new ApiError(502, 'The invitation email could not be sent. Open your email app instead.', 'EMAIL_DELIVERY_FAILED');
+  }
+  return delivery;
+}
+
+async function respondToInvitation(body, req) {
   const id = text(body.id, '', 80);
   if (!id) throw new ApiError(400, 'Invitation ID is required.');
 
@@ -395,7 +431,7 @@ async function respondToInvitation(body) {
   const responseChanged = invitation.status !== updated.status
     || invitation.selectedDate !== updated.selectedDate
     || invitation.selectedTime !== updated.selectedTime;
-  if (responseChanged) await sendResponseEmail(updated).catch((error) => console.error('Response email error:', error));
+  if (responseChanged) await sendResponseEmail(updated, req).catch((error) => console.error('Response email error:', error));
   return updated;
 }
 
@@ -443,8 +479,13 @@ export default async function handler(req, res) {
         return res.status(201).json({ success: true, ...publicInvitation(invitation), manageToken });
       }
 
+      if (body.action === 'send_invitation_email') {
+        const emailDelivery = await sendInvitationEmailToRecipient(body, req);
+        return res.status(200).json({ success: true, emailDelivery });
+      }
+
       if (body.action === 'accept' || body.action === 'respond') {
-        const invitation = await respondToInvitation(body);
+        const invitation = await respondToInvitation(body, req);
         return res.status(200).json({ success: true, ...publicInvitation(invitation) });
       }
 
