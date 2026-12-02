@@ -1590,27 +1590,10 @@ body, html {
   width: 38px;
 }
 
-.logo-lockup {
-  align-items: flex-start;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  text-align: left;
-}
-
 .logo-title {
   font-size: 1.25rem;
   letter-spacing: -0.02em;
   line-height: 1.05;
-}
-
-.logo-tagline {
-  color: #ffb3c1;
-  font-size: 0.53rem;
-  font-weight: 800;
-  letter-spacing: 0.17em;
-  line-height: 1;
-  opacity: 0.82;
 }
 
 @media (max-width: 420px) {
@@ -1622,8 +1605,208 @@ body, html {
   .logo-title {
     font-size: 1.08rem;
   }
+}
 
-  .logo-tagline {
-    font-size: 0.46rem;
+/* ================= MOBILE-FIRST POLISH ================= */
+button,
+a,
+input,
+select,
+textarea {
+  touch-action: manipulation;
+}
+
+@media (max-width: 760px) {
+  .app-header {
+    height: calc(62px + env(safe-area-inset-top));
+    padding-top: env(safe-area-inset-top);
+  }
+
+  .header-refresh-btn {
+    min-height: 48px;
+  }
+
+  .container {
+    padding: calc(82px + env(safe-area-inset-top)) 12px calc(28px + env(safe-area-inset-bottom));
+  }
+
+  .state-main,
+  .status-container {
+    padding-bottom: calc(28px + env(safe-area-inset-bottom));
+    padding-top: calc(82px + env(safe-area-inset-top));
+  }
+
+  .card,
+  .preview-card {
+    border-radius: 20px;
+    padding: 1.25rem 1rem;
+  }
+
+  .generator-shell {
+    gap: 12px;
+  }
+
+  .form-title {
+    font-size: 1.35rem;
+  }
+
+  .intro-text {
+    font-size: 0.9rem;
+  }
+
+  .date-form input,
+  .date-form select,
+  .date-form textarea {
+    font-size: 16px;
+    min-height: 48px;
+  }
+
+  .date-form textarea {
+    min-height: 96px;
+  }
+
+  .btn,
+  .color-toggle-btn,
+  .color-swatch-btn {
+    min-height: 48px;
+  }
+
+  .action-buttons,
+  .notification-actions,
+  .status-actions,
+  .share-buttons-wrapper {
+    gap: 8px;
+  }
+
+  .action-buttons .btn,
+  .notification-actions .btn,
+  .status-actions .btn,
+  .share-buttons-wrapper .btn {
+    width: 100%;
+  }
+
+  .share-buttons-wrapper {
+    flex-direction: column;
+  }
+
+  .step-navigation {
+    gap: 8px;
+  }
+
+  .step-navigation .btn {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .step-navigation > span {
+    display: none;
+  }
+
+  .wizard-progress {
+    gap: 4px;
+  }
+
+  .wizard-step {
+    min-height: 44px;
+  }
+
+  .preview-card {
+    position: static;
+  }
+
+  .preview-invitation {
+    padding: 1rem 0.75rem;
+  }
+
+  .status-details {
+    grid-template-columns: 1fr;
+  }
+
+  .status-actions {
+    flex-direction: column;
+  }
+
+  .floating-error {
+    max-width: calc(100% - 24px);
+    top: calc(74px + env(safe-area-inset-top));
+    width: auto;
+  }
+
+  .toast-msg,
+  .toast-notification {
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    max-width: calc(100% - 24px);
+    text-align: center;
+    width: max-content;
+  }
+
+  .flex-pill-box {
+    font-size: 0.78rem;
+    margin-top: 1.25rem;
+    max-width: 100%;
+  }
+
+  .qr-panel {
+    max-width: 100%;
+  }
+
+  .qr-image {
+    height: min(220px, 68vw);
+    width: min(220px, 68vw);
+  }
+
+  .link-output-box a {
+    display: block;
+    font-size: 0.78rem;
+    line-height: 1.45;
+  }
+}
+
+@media (max-width: 480px) {
+  .brand-mark {
+    height: 34px;
+    width: 34px;
+  }
+
+  .logo-title {
+    font-size: 1.08rem;
+  }
+
+  .wizard-step {
+    font-size: 0.62rem;
+    letter-spacing: -0.01em;
+  }
+
+  .date-option-row {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .date-option-row label {
+    grid-column: 1 / -1;
+  }
+
+  .date-option-row input:last-child {
+    grid-column: auto;
+  }
+
+  .recent-invitations-card {
+    padding: 1rem;
+  }
+}
+
+@media (max-width: 360px) {
+  .container {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+
+  .card,
+  .preview-card {
+    padding-left: 0.8rem;
+    padding-right: 0.8rem;
+  }
+
+  .wizard-step {
+    font-size: 0.56rem;
   }
 }
