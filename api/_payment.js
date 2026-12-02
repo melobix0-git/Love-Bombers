@@ -2,7 +2,8 @@ import { randomBytes } from 'node:crypto';
 
 const FLUTTERWAVE_API = 'https://api.flutterwave.com/v3';
 const PAYMENT_TIMEOUT_MS = 12_000;
-const DEFAULT_CURRENCY = 'NGN';
+const DEFAULT_CURRENCY = 'USD';
+const SUPPORTED_CURRENCIES = ['USD', 'NGN'];
 const DEFAULT_INVITATION_ACCESS_DAYS = 365;
 const DEFAULT_CREATOR_ACCESS_DAYS = 31;
 
@@ -34,36 +35,68 @@ function accessDays(name, fallback) {
   return Number.isFinite(value) ? Math.min(Math.max(value, 1), 730) : fallback;
 }
 
-function paymentCurrency() {
-  const value = (configuredValue('PAYMENT_CURRENCY') || DEFAULT_CURRENCY).toUpperCase();
-  return /^[A-Z]{3}$/.test(value) ? value : DEFAULT_CURRENCY;
+export function normalizeCurrency(value = '') {
+  const candidate = String(value || '').trim().toUpperCase();
+  return SUPPORTED_CURRENCIES.includes(candidate) ? candidate : '';
+}
+
+function defaultCurrency() {
+  return normalizeCurrency(configuredValue('PAYMENT_CURRENCY')) || DEFAULT_CURRENCY;
+}
+
+function amountFor(plan, currency) {
+  const suffix = currency.toUpperCase();
+  const currencySpecificName = plan === 'invitation'
+    ? `PRO_INVITATION_AMOUNT_${suffix}`
+    : `PRO_CREATOR_MONTHLY_AMOUNT_${suffix}`;
+  const currencySpecific = positiveAmount(currencySpecificName);
+  if (currencySpecific) return currencySpecific;
+
+  // Keep the original variable names as a backwards-compatible fallback for the configured default currency.
+  if (currency === defaultCurrency()) {
+    return positiveAmount(plan === 'invitation' ? 'PRO_INVITATION_AMOUNT' : 'PRO_CREATOR_MONTHLY_AMOUNT');
+  }
+  return null;
+}
+
+function creatorPlanFor(currency) {
+  const currencySpecific = configuredValue(`FLW_PAYMENT_PLAN_CREATOR_${currency}`);
+  if (currencySpecific) return currencySpecific;
+  return currency === defaultCurrency() ? configuredValue('FLW_PAYMENT_PLAN_CREATOR') : '';
 }
 
 export function getPaymentStatus() {
   const secretKeyConfigured = Boolean(configuredValue('FLW_SECRET_KEY'));
   const webhookHashConfigured = Boolean(configuredValue('FLW_WEBHOOK_HASH'));
-  const oneTimeAmountConfigured = Boolean(positiveAmount('PRO_INVITATION_AMOUNT'));
-  const subscriptionAmountConfigured = Boolean(positiveAmount('PRO_CREATOR_MONTHLY_AMOUNT'));
-  const paymentPlanConfigured = Boolean(configuredValue('FLW_PAYMENT_PLAN_CREATOR'));
+  const currencies = Object.fromEntries(SUPPORTED_CURRENCIES.map((currency) => {
+    const oneTimeAmountConfigured = Boolean(amountFor('invitation', currency));
+    const subscriptionAmountConfigured = Boolean(amountFor('creator', currency));
+    const paymentPlanConfigured = Boolean(creatorPlanFor(currency));
+    return [currency, {
+      oneTimeConfigured: secretKeyConfigured && oneTimeAmountConfigured,
+      subscriptionConfigured: secretKeyConfigured && subscriptionAmountConfigured && paymentPlanConfigured,
+    }];
+  }));
+  const anyConfigured = Object.values(currencies).some((currency) => currency.oneTimeConfigured || currency.subscriptionConfigured);
 
   return {
     provider: 'flutterwave',
-    currency: paymentCurrency(),
-    configured: secretKeyConfigured && (oneTimeAmountConfigured || (subscriptionAmountConfigured && paymentPlanConfigured)),
+    currency: defaultCurrency(),
+    supportedCurrencies: SUPPORTED_CURRENCIES,
+    configured: anyConfigured,
     webhookConfigured: webhookHashConfigured,
-    oneTimeConfigured: secretKeyConfigured && oneTimeAmountConfigured,
-    subscriptionConfigured: secretKeyConfigured && subscriptionAmountConfigured && paymentPlanConfigured,
+    currencies,
   };
 }
 
-export function getPlanDetails(plan) {
-  const currency = paymentCurrency();
+export function getPlanDetails(plan, requestedCurrency = '') {
+  const currency = normalizeCurrency(requestedCurrency) || defaultCurrency();
   const secretKey = configuredValue('FLW_SECRET_KEY');
   if (!secretKey) throw new PaymentConfigurationError('Flutterwave is not configured yet.');
 
   if (plan === 'invitation') {
-    const amount = positiveAmount('PRO_INVITATION_AMOUNT');
-    if (!amount) throw new PaymentConfigurationError('The one-time Pro price is not configured yet.');
+    const amount = amountFor('invitation', currency);
+    if (!amount) throw new PaymentConfigurationError(`The one-time Pro price for ${currency} is not configured yet.`);
     return {
       plan,
       amount,
@@ -74,10 +107,10 @@ export function getPlanDetails(plan) {
   }
 
   if (plan === 'creator') {
-    const amount = positiveAmount('PRO_CREATOR_MONTHLY_AMOUNT');
-    const paymentPlanId = configuredValue('FLW_PAYMENT_PLAN_CREATOR');
+    const amount = amountFor('creator', currency);
+    const paymentPlanId = creatorPlanFor(currency);
     if (!amount || !paymentPlanId) {
-      throw new PaymentConfigurationError('The recurring Pro plan is not configured yet.');
+      throw new PaymentConfigurationError(`The recurring Pro plan for ${currency} is not configured yet.`);
     }
     return {
       plan,
@@ -155,6 +188,7 @@ export async function initializeFlutterwavePayment({
     meta: {
       invitation_id: invitationId,
       plan,
+      currency,
     },
   };
   if (paymentPlanId) payload.payment_plan = paymentPlanId;

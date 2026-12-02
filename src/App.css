@@ -1397,14 +1397,24 @@ body, html {
   padding: 0;
 }
 
-.pro-plan-options {
+.pro-control-label {
+  color: #6c3b4b;
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 700;
+  margin-top: 0.8rem;
+}
+
+.pro-plan-options,
+.pro-currency-options {
   display: grid;
   gap: 8px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   margin: 0.7rem 0;
 }
 
-.pro-plan-options button {
+.pro-plan-options button,
+.pro-currency-options button {
   background: rgba(255, 255, 255, 0.7);
   border: 1px solid #e4c8ce;
   border-radius: 11px;
@@ -1417,17 +1427,20 @@ body, html {
   text-align: left;
 }
 
-.pro-plan-options button.selected {
+.pro-plan-options button.selected,
+.pro-currency-options button.selected {
   background: #fff;
   border-color: #9f3e5f;
   box-shadow: 0 0 0 2px rgba(159, 62, 95, 0.12);
 }
 
-.pro-plan-options strong {
+.pro-plan-options strong,
+.pro-currency-options strong {
   font-size: 0.83rem;
 }
 
-.pro-plan-options span {
+.pro-plan-options span,
+.pro-currency-options span {
   color: #80636b;
   font-size: 0.72rem;
 }
@@ -1528,7 +1541,8 @@ body, html {
   }
 
   .status-details,
-  .pro-plan-options {
+  .pro-plan-options,
+  .pro-currency-options {
     grid-template-columns: 1fr;
   }
 }

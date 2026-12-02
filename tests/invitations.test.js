@@ -298,11 +298,14 @@ test('initializes and verifies a Flutterwave payment before enabling Pro feature
   const originalFetch = globalThis.fetch;
   const requests = [];
   process.env.FLW_SECRET_KEY = 'test-flutterwave-secret';
-  process.env.FLW_PAYMENT_PLAN_CREATOR = 'creator-plan-123';
+  process.env.FLW_PAYMENT_PLAN_CREATOR_USD = 'creator-plan-usd-123';
+  process.env.FLW_PAYMENT_PLAN_CREATOR_NGN = 'creator-plan-ngn-123';
   process.env.FLW_WEBHOOK_HASH = 'test-webhook-hash';
-  process.env.PRO_INVITATION_AMOUNT = '2500';
-  process.env.PRO_CREATOR_MONTHLY_AMOUNT = '1500';
-  process.env.PAYMENT_CURRENCY = 'NGN';
+  process.env.PRO_INVITATION_AMOUNT_USD = '25';
+  process.env.PRO_CREATOR_MONTHLY_AMOUNT_USD = '9';
+  process.env.PRO_INVITATION_AMOUNT_NGN = '2500';
+  process.env.PRO_CREATOR_MONTHLY_AMOUNT_NGN = '1500';
+  process.env.PAYMENT_CURRENCY = 'USD';
   process.env.APP_URL = 'https://love-bomber.example';
   globalThis.fetch = async (url, options = {}) => {
     requests.push({ url, options });
@@ -317,8 +320,8 @@ test('initializes and verifies a Flutterwave payment before enabling Pro feature
         data: {
           id: 987,
           status: 'successful',
-          amount: 2500,
-          currency: 'NGN',
+          amount: 25,
+          currency: 'USD',
           tx_ref: JSON.parse(requests[0].options.body).tx_ref,
           customer: { email: 'ada@example.com' },
         },
@@ -363,12 +366,14 @@ test('initializes and verifies a Flutterwave payment before enabling Pro feature
         invitationId: created.body.id,
         token: created.body.manageToken,
         plan: 'invitation',
+        currency: 'USD',
         customerEmail: 'ada@example.com',
       },
     });
     assert.equal(initialized.status, 200);
     assert.equal(initialized.body.plan, 'invitation');
-    assert.equal(initialized.body.amount, 2500);
+    assert.equal(initialized.body.amount, 25);
+    assert.equal(initialized.body.currency, 'USD');
 
     const verified = await invokePayment({
       body: {
@@ -427,10 +432,13 @@ test('initializes and verifies a Flutterwave payment before enabling Pro feature
   } finally {
     globalThis.fetch = originalFetch;
     delete process.env.FLW_SECRET_KEY;
-    delete process.env.FLW_PAYMENT_PLAN_CREATOR;
+    delete process.env.FLW_PAYMENT_PLAN_CREATOR_USD;
+    delete process.env.FLW_PAYMENT_PLAN_CREATOR_NGN;
     delete process.env.FLW_WEBHOOK_HASH;
-    delete process.env.PRO_INVITATION_AMOUNT;
-    delete process.env.PRO_CREATOR_MONTHLY_AMOUNT;
+    delete process.env.PRO_INVITATION_AMOUNT_USD;
+    delete process.env.PRO_CREATOR_MONTHLY_AMOUNT_USD;
+    delete process.env.PRO_INVITATION_AMOUNT_NGN;
+    delete process.env.PRO_CREATOR_MONTHLY_AMOUNT_NGN;
     delete process.env.PAYMENT_CURRENCY;
     delete process.env.APP_URL;
   }

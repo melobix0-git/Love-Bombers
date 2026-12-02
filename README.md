@@ -31,10 +31,10 @@ Copy `.env.example` to `.env` and fill in server-side values:
 - `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` — durable invitation storage in production.
 - `INVITATION_TTL_DAYS` — invitation retention period, defaulting to 30 days.
 - `FLW_SECRET_KEY` and `FLW_WEBHOOK_HASH` — server-only Flutterwave credentials for checkout verification and webhooks.
-- `PAYMENT_CURRENCY` — three-letter payment currency, defaulting to `NGN`.
-- `PRO_INVITATION_AMOUNT` and `PRO_CREATOR_MONTHLY_AMOUNT` — server-side Pro prices; set these deliberately for your currency.
+- `PAYMENT_CURRENCY` — default checkout currency, currently `USD`; the UI also offers `NGN`.
+- `PRO_INVITATION_AMOUNT_USD`, `PRO_CREATOR_MONTHLY_AMOUNT_USD`, and `FLW_PAYMENT_PLAN_CREATOR_USD` — USD prices and recurring plan ID.
+- `PRO_INVITATION_AMOUNT_NGN`, `PRO_CREATOR_MONTHLY_AMOUNT_NGN`, and `FLW_PAYMENT_PLAN_CREATOR_NGN` — optional NGN prices and recurring plan ID.
 - `PRO_INVITATION_ACCESS_DAYS` and `PRO_CREATOR_ACCESS_DAYS` — entitlement windows after verified payment.
-- `FLW_PAYMENT_PLAN_CREATOR` — Flutterwave payment-plan ID for the recurring creator plan.
 - `ALLOW_EPHEMERAL_STORAGE=true` — local-only in-memory storage for development. Do not use this in production.
 
 Never commit `.env` or credentials.

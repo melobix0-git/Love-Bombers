@@ -3,6 +3,7 @@ import { PRO_FEATURES } from '../pro';
 
 export default function ProUpgradeCard({ invitationId, manageToken, senderEmail = '', isPro = false }) {
   const [plan, setPlan] = useState('invitation');
+  const [currency, setCurrency] = useState('USD');
   const [customerEmail, setCustomerEmail] = useState(senderEmail);
   const [isStarting, setIsStarting] = useState(false);
   const [error, setError] = useState('');
@@ -34,6 +35,7 @@ export default function ProUpgradeCard({ invitationId, manageToken, senderEmail 
           invitationId,
           token: manageToken,
           plan,
+          currency,
           customerEmail: customerEmail.trim(),
         }),
       });
@@ -61,6 +63,16 @@ export default function ProUpgradeCard({ invitationId, manageToken, senderEmail 
       <ul className="pro-feature-list">
         {PRO_FEATURES.map((feature) => <li key={feature}>✓ {feature}</li>)}
       </ul>
+
+      <span className="pro-control-label">Payment currency</span>
+      <div className="pro-currency-options" role="group" aria-label="Choose payment currency">
+        <button type="button" className={currency === 'USD' ? 'selected' : ''} onClick={() => setCurrency('USD')}>
+          <strong>USD</strong><span>International</span>
+        </button>
+        <button type="button" className={currency === 'NGN' ? 'selected' : ''} onClick={() => setCurrency('NGN')}>
+          <strong>NGN</strong><span>Nigeria</span>
+        </button>
+      </div>
 
       <label htmlFor="pro-customer-email">Receipt email</label>
       <input id="pro-customer-email" type="email" placeholder="you@example.com" value={customerEmail} onChange={(event) => setCustomerEmail(event.target.value)} />

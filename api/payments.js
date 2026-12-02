@@ -11,6 +11,7 @@ import {
   createTransactionReference,
   getPlanDetails,
   getWebhookHash,
+  normalizeCurrency,
   initializeFlutterwavePayment,
   PaymentConfigurationError,
   PaymentProviderError,
@@ -153,9 +154,11 @@ async function initializePayment(body, req) {
   const invitationId = text(body.invitationId, '', 80);
   const token = text(body.token, '', 160);
   const plan = body.plan === 'creator' ? 'creator' : body.plan === 'invitation' ? 'invitation' : '';
+  const requestedCurrency = text(body.currency, '', 3).toUpperCase();
   const customerEmail = email(body.customerEmail);
   if (!invitationId || !token) throw new PaymentApiError(400, 'A private status token is required.', 'PAYMENT_ACCESS_REQUIRED');
   if (!plan) throw new PaymentApiError(422, 'Choose a valid Pro plan.', 'PLAN_INVALID');
+  if (requestedCurrency && !normalizeCurrency(requestedCurrency)) throw new PaymentApiError(422, 'Choose a supported payment currency.', 'CURRENCY_INVALID');
   if (!customerEmail) throw new PaymentApiError(422, 'A valid email is required for payment receipts.', 'CUSTOMER_EMAIL_INVALID');
 
   const invitation = await getInvitation(invitationId);
@@ -165,7 +168,7 @@ async function initializePayment(body, req) {
   if (isExpired(invitation)) throw new PaymentApiError(410, 'This invitation has expired.', 'INVITATION_EXPIRED');
   if (hasActivePro(invitation)) throw new PaymentApiError(409, 'Pro is already active for this invitation.', 'PRO_ALREADY_ACTIVE');
 
-  const details = getPlanDetails(plan);
+  const details = getPlanDetails(plan, requestedCurrency);
   const txRef = createTransactionReference();
   const pending = {
     txRef,
