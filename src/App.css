@@ -1570,3 +1570,60 @@ body, html {
     text-align: right;
   }
 }
+
+/* ================= BRAND LOCKUP ================= */
+.app-header {
+  background: linear-gradient(180deg, #19070d 0%, #110407 100%);
+  border-bottom: 1px solid rgba(255, 126, 159, 0.18);
+  box-shadow: 0 5px 18px rgba(20, 0, 8, 0.32);
+}
+
+.header-refresh-btn {
+  gap: 10px;
+  padding: 6px 14px;
+}
+
+.brand-mark {
+  border: 1px solid rgba(255, 194, 208, 0.42);
+  box-shadow: 0 3px 12px rgba(255, 49, 95, 0.24);
+  height: 38px;
+  width: 38px;
+}
+
+.logo-lockup {
+  align-items: flex-start;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  text-align: left;
+}
+
+.logo-title {
+  font-size: 1.25rem;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+
+.logo-tagline {
+  color: #ffb3c1;
+  font-size: 0.53rem;
+  font-weight: 800;
+  letter-spacing: 0.17em;
+  line-height: 1;
+  opacity: 0.82;
+}
+
+@media (max-width: 420px) {
+  .brand-mark {
+    height: 34px;
+    width: 34px;
+  }
+
+  .logo-title {
+    font-size: 1.08rem;
+  }
+
+  .logo-tagline {
+    font-size: 0.46rem;
+  }
+}
