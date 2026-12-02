@@ -55,14 +55,18 @@ async function runRedisCommand(command) {
   }
 }
 
+function normalizeTtlSeconds(ttlSeconds) {
+  const value = Number(ttlSeconds);
+  return Number.isFinite(value) && value > 0 ? Math.max(1, Math.floor(value)) : 1;
+}
+
 export function getInvitationTtlSeconds() {
   const days = Number.parseInt(process.env.INVITATION_TTL_DAYS || '30', 10);
   const safeDays = Number.isFinite(days) ? Math.min(Math.max(days, 1), 365) : 30;
   return safeDays * 24 * 60 * 60;
 }
 
-export async function getInvitation(id) {
-  const key = `${STORAGE_PREFIX}${id}`;
+export async function getStoredValue(key) {
   const config = getRedisConfig();
 
   if (config) {
@@ -79,18 +83,29 @@ export async function getInvitation(id) {
   return entry.value;
 }
 
-export async function saveInvitation(id, value, ttlSeconds = getInvitationTtlSeconds()) {
-  const key = `${STORAGE_PREFIX}${id}`;
+export async function saveStoredValue(key, value, ttlSeconds) {
+  const safeTtlSeconds = normalizeTtlSeconds(ttlSeconds);
   const config = getRedisConfig();
 
   if (config) {
-    await runRedisCommand(['SET', key, JSON.stringify(value), 'EX', String(ttlSeconds)]);
+    await runRedisCommand(['SET', key, JSON.stringify(value), 'EX', String(safeTtlSeconds)]);
     return value;
   }
 
   if (!canUseMemoryStorage()) throw new StorageNotConfiguredError();
-  memoryStore.set(key, { value, expiresAt: Date.now() + ttlSeconds * 1000 });
+  memoryStore.set(key, { value, expiresAt: Date.now() + safeTtlSeconds * 1000 });
   return value;
+}
+
+export async function getInvitation(id) {
+  return getStoredValue(`${STORAGE_PREFIX}${id}`);
+}
+
+export async function saveInvitation(id, value, ttlSeconds) {
+  const configuredTtl = ttlSeconds ?? getInvitationTtlSeconds();
+  const expiresAt = value?.expiresAt ? new Date(value.expiresAt).getTime() : 0;
+  const recordTtl = Number.isFinite(expiresAt) ? Math.ceil((expiresAt - Date.now()) / 1000) : 0;
+  return saveStoredValue(`${STORAGE_PREFIX}${id}`, value, Math.max(configuredTtl, recordTtl));
 }
 
 export async function checkStorage() {

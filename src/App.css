@@ -730,6 +730,37 @@ body, html {
   text-align: left;
 }
 
+.pro-field-teaser {
+  background: linear-gradient(135deg, #fff8eb, #fff1f7);
+  border: 1px solid #efd4b4;
+  border-radius: 10px;
+  color: #7a4e2d;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  padding: 9px 11px;
+}
+
+.custom-color-control {
+  align-items: center;
+  display: flex;
+  gap: 10px;
+}
+
+.custom-color-control input[type='color'] {
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  height: 42px;
+  padding: 3px;
+  width: 58px;
+}
+
+.custom-color-control span {
+  color: #6c505a;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.78rem;
+}
+
 .checkbox-row {
   align-items: flex-start;
   display: flex;
@@ -838,6 +869,35 @@ body, html {
 .state-action {
   background: #800020;
   margin-top: 0.5rem;
+}
+
+.payment-return-container {
+  min-height: 70vh;
+}
+
+.payment-return-card {
+  width: min(100%, 560px);
+}
+
+.payment-return-card.payment-success {
+  background: linear-gradient(135deg, #f3fff7, #fff7fd);
+}
+
+.payment-return-card.payment-error {
+  background: #fff8f4;
+}
+
+.payment-return-actions {
+  align-items: center;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  margin-top: 0.4rem;
+  width: 100%;
+}
+
+.payment-return-actions .btn {
+  width: min(100%, 300px);
 }
 
 .floating-error {
@@ -1306,6 +1366,113 @@ body, html {
   overflow-wrap: anywhere;
 }
 
+.pro-card {
+  background: linear-gradient(135deg, #fff8ec, #fff0f7);
+  border: 1px solid #efd3ba;
+  border-radius: 16px;
+  color: #4b2832;
+  margin-top: 1.1rem;
+  padding: 1.1rem;
+  text-align: left;
+}
+
+.pro-card h2 {
+  color: #7f173c;
+  font-size: 1.15rem;
+  margin-bottom: 0.35rem;
+}
+
+.pro-card > p:not(.eyebrow):not(.field-help):not(.form-error) {
+  color: #6f5259;
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
+.pro-feature-list {
+  color: #5f3c45;
+  display: grid;
+  gap: 5px;
+  list-style: none;
+  margin: 0.8rem 0 1rem;
+  padding: 0;
+}
+
+.pro-plan-options {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0.7rem 0;
+}
+
+.pro-plan-options button {
+  background: rgba(255, 255, 255, 0.7);
+  border: 1px solid #e4c8ce;
+  border-radius: 11px;
+  color: #6c3b4b;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px;
+  text-align: left;
+}
+
+.pro-plan-options button.selected {
+  background: #fff;
+  border-color: #9f3e5f;
+  box-shadow: 0 0 0 2px rgba(159, 62, 95, 0.12);
+}
+
+.pro-plan-options strong {
+  font-size: 0.83rem;
+}
+
+.pro-plan-options span {
+  color: #80636b;
+  font-size: 0.72rem;
+}
+
+.pro-upgrade-btn {
+  background: #7f173c;
+  margin-top: 0.35rem;
+  width: 100%;
+}
+
+.pro-active-card {
+  background: linear-gradient(135deg, #f1fff7, #f9f4ff);
+  border-color: #b7dfc7;
+}
+
+.pro-active-card h2 {
+  color: #276c4c;
+}
+
+.pro-planning-notes {
+  background: #fff8eb;
+  border: 1px solid #f0d8b3;
+  border-radius: 12px;
+  color: #66472d;
+  margin: 0 0 1rem;
+  padding: 0.8rem 0.9rem;
+  text-align: left;
+}
+
+.pro-planning-notes p {
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+
+.pro-planning-notes p + p {
+  border-top: 1px solid rgba(143, 94, 46, 0.16);
+  margin-top: 0.5rem;
+  padding-top: 0.5rem;
+}
+
+.add-date-option {
+  align-self: flex-start;
+  margin-top: 0.1rem;
+}
+
 .native-share-btn {
   background: #713c87 !important;
 }
@@ -1360,7 +1527,8 @@ body, html {
     grid-column: 2;
   }
 
-  .status-details {
+  .status-details,
+  .pro-plan-options {
     grid-template-columns: 1fr;
   }
 }
@@ -1477,6 +1645,56 @@ body, html {
 
 .template-sunset .preview-heart {
   background: linear-gradient(145deg, #ff7043, #c2185b);
+}
+
+.template-rose_gold .card,
+.template-rose_gold .preview-invitation {
+  background: linear-gradient(145deg, rgba(255, 249, 247, 0.98), rgba(255, 228, 225, 0.95));
+  border-color: rgba(184, 115, 122, 0.4);
+}
+
+.template-rose_gold .preview-heart {
+  background: linear-gradient(145deg, #b76e79, #6f1d3c);
+}
+
+.template-rose_gold .preview-invitation h3,
+.template-rose_gold .form-title,
+.template-rose_gold .title {
+  color: #8d394a;
+}
+
+.template-aurora .card,
+.template-aurora .preview-invitation {
+  background: linear-gradient(145deg, rgba(22, 30, 61, 0.96), rgba(47, 27, 76, 0.96));
+  border-color: rgba(166, 213, 255, 0.25);
+  color: #f2f6ff;
+}
+
+.template-aurora .preview-heart {
+  background: linear-gradient(145deg, #41b3a3, #6b3fa0);
+}
+
+.template-aurora .card label,
+.template-aurora .form-title,
+.template-aurora .title,
+.template-aurora .preview-invitation h3 {
+  color: #c9e8ff;
+}
+
+.template-aurora .card .intro-text,
+.template-aurora .card .sub-text,
+.template-aurora .preview-message,
+.template-aurora .preview-invitation small {
+  color: #d7e3f6;
+}
+
+.template-aurora .detail-chip,
+.template-aurora .summary-preview,
+.template-aurora .notify-card,
+.template-aurora .date-option-card {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #f2f6ff;
 }
 
 .skip-link {

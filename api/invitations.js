@@ -7,6 +7,7 @@ import {
 } from './_storage.js';
 import { enforceRateLimit, RateLimitError } from './_rate_limit.js';
 import { sendEmail } from './_email.js';
+import { activeProDetails } from './_pro.js';
 
 const MAX_IMAGE_DATA_LENGTH = 3_500_000;
 const DEFAULT_COLOR = '#800020';
@@ -14,6 +15,13 @@ const DEFAULT_LOCALE = 'en';
 const DEFAULT_TONE = 'romantic';
 const DEFAULT_SOUND = 'romantic_chime';
 const DEFAULT_TEMPLATE = 'classic';
+const FREE_TEMPLATES = ['classic', 'midnight', 'sunset'];
+const PREMIUM_TEMPLATES = ['rose_gold', 'aurora'];
+const FREE_COLORS = new Set([
+  '#c2185b', '#e91e63', '#f48fb1', '#ff4081', '#800020', '#9c27b0', '#4a148c',
+  '#b388ff', '#673ab7', '#2e8b57', '#2abb9b', '#00897b', '#556b2f', '#cc5500',
+  '#ff6f61', '#ff8a65', '#e65100', '#1565c0', '#0288d1', '#0097a7', '#ffffff', '#090909',
+]);
 
 class ApiError extends Error {
   constructor(status, message, code = 'BAD_REQUEST') {
@@ -40,9 +48,16 @@ function phone(value) {
   return /^[+\d][\d\s().-]{6,28}$/.test(candidate) ? candidate : '';
 }
 
-function color(value) {
-  const candidate = text(value, DEFAULT_COLOR, 7);
-  return /^#[0-9a-f]{6}$/i.test(candidate) ? candidate : DEFAULT_COLOR;
+function color(value, allowCustom = false) {
+  const candidate = text(value, DEFAULT_COLOR, 7).toLowerCase();
+  if (!/^#[0-9a-f]{6}$/.test(candidate)) return DEFAULT_COLOR;
+  return allowCustom || FREE_COLORS.has(candidate) ? candidate : DEFAULT_COLOR;
+}
+
+function template(value, allowPremium = false) {
+  const candidate = text(value, DEFAULT_TEMPLATE, 30);
+  const allowed = allowPremium ? [...FREE_TEMPLATES, ...PREMIUM_TEMPLATES] : FREE_TEMPLATES;
+  return allowed.includes(candidate) ? candidate : DEFAULT_TEMPLATE;
 }
 
 function safeImageUrl(value) {
@@ -75,10 +90,10 @@ function safeTime(value) {
   return /^([01]\d|2[0-3]):[0-5]\d$/.test(candidate) ? candidate : '';
 }
 
-function normalizeDateOptions(value) {
+function normalizeDateOptions(value, maxOptions = 3) {
   if (!Array.isArray(value)) return [];
   const options = [];
-  value.slice(0, 3).forEach((item) => {
+  value.slice(0, maxOptions).forEach((item) => {
     const date = safeDate(item?.date);
     const time = safeTime(item?.time);
     if (date && time && !options.some((option) => option.date === date && option.time === time)) {
@@ -149,6 +164,12 @@ function hasValidManageToken(invitation, token) {
 
 function isExpired(invitation) {
   return invitation.expiresAt && new Date(invitation.expiresAt).getTime() <= Date.now();
+}
+
+function isProActive(invitation) {
+  if (!invitation?.pro?.active) return false;
+  if (!invitation.pro.activeUntil) return true;
+  return new Date(invitation.pro.activeUntil).getTime() > Date.now();
 }
 
 function escapeHtml(value) {
@@ -234,8 +255,14 @@ async function sendResponseEmail(invitation, req) {
 
 function publicInvitation(invitation) {
   const safeInvitation = { ...invitation };
+  const proActive = isProActive(invitation);
   delete safeInvitation.imageData;
   delete safeInvitation.manageTokenHash;
+  safeInvitation.pro = proActive ? activeProDetails(invitation.pro) : null;
+  safeInvitation.dressCode = proActive ? invitation.dressCode || '' : '';
+  safeInvitation.specialInstructions = proActive ? invitation.specialInstructions || '' : '';
+  if (!proActive && PREMIUM_TEMPLATES.includes(safeInvitation.template)) safeInvitation.template = DEFAULT_TEMPLATE;
+  if (!proActive && !FREE_COLORS.has(String(safeInvitation.color || '').toLowerCase())) safeInvitation.color = DEFAULT_COLOR;
   return safeInvitation;
 }
 
@@ -281,7 +308,7 @@ async function createInvitation(body) {
   }
   const customMessage = text(body.customMessage, '', 500);
   const dateMode = body.dateMode === 'suggestions' ? 'suggestions' : 'recipient';
-  const dateOptions = normalizeDateOptions(body.dateOptions);
+  const dateOptions = normalizeDateOptions(body.dateOptions, 3);
   if (dateMode === 'suggestions' && dateOptions.length === 0) {
     throw new ApiError(422, 'Add at least one date option or let the recipient choose.', 'DATE_OPTIONS_REQUIRED');
   }
@@ -299,12 +326,14 @@ async function createInvitation(body) {
     meal: text(body.meal, 'A meal together', 100),
     place: text(body.place, 'Somewhere special', 160),
     sound: ['none', DEFAULT_SOUND].includes(body.sound) ? body.sound : DEFAULT_SOUND,
-    template: ['classic', 'midnight', 'sunset'].includes(body.template) ? body.template : DEFAULT_TEMPLATE,
+    template: template(body.template),
     img: imageUrl,
     color: color(body.themeColor),
     locale: ['en', 'pidgin'].includes(body.locale) ? body.locale : DEFAULT_LOCALE,
     tone: ['romantic', 'playful', 'simple'].includes(body.tone) ? body.tone : DEFAULT_TONE,
     customMessage,
+    dressCode: '',
+    specialInstructions: '',
     playfulNo: body.playfulNo === true,
     dateMode,
     dateOptions,
@@ -331,8 +360,9 @@ async function updateInvitation(body) {
   }
   if (isExpired(invitation)) throw new ApiError(410, 'This invitation has expired.', 'INVITATION_EXPIRED');
 
+  const proActive = isProActive(invitation);
   const dateMode = body.dateMode === 'suggestions' ? 'suggestions' : 'recipient';
-  const dateOptions = normalizeDateOptions(body.dateOptions);
+  const dateOptions = normalizeDateOptions(body.dateOptions, proActive ? 5 : 3);
   if (dateMode === 'suggestions' && dateOptions.length === 0) {
     throw new ApiError(422, 'Add at least one date option or let the recipient choose.', 'DATE_OPTIONS_REQUIRED');
   }
@@ -353,12 +383,14 @@ async function updateInvitation(body) {
     meal: text(body.meal, invitation.meal, 100),
     place: text(body.place, invitation.place, 160),
     sound: ['none', DEFAULT_SOUND].includes(body.sound) ? body.sound : DEFAULT_SOUND,
-    template: ['classic', 'midnight', 'sunset'].includes(body.template) ? body.template : DEFAULT_TEMPLATE,
+    template: template(body.template, proActive),
     img: imageUrl,
-    color: color(body.themeColor),
+    color: color(body.themeColor, proActive),
     locale: ['en', 'pidgin'].includes(body.locale) ? body.locale : DEFAULT_LOCALE,
     tone: ['romantic', 'playful', 'simple'].includes(body.tone) ? body.tone : DEFAULT_TONE,
     customMessage: text(body.customMessage, '', 500),
+    dressCode: proActive ? text(body.dressCode, invitation.dressCode || '', 120) : invitation.dressCode || '',
+    specialInstructions: proActive ? text(body.specialInstructions, invitation.specialInstructions || '', 300) : invitation.specialInstructions || '',
     playfulNo: body.playfulNo === true,
     dateMode,
     dateOptions,

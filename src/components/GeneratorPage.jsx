@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   COLOR_OPTIONS,
   LOCALE_OPTIONS,
+  PRO_TEMPLATE_OPTIONS,
   SOUND_OPTIONS,
   TEMPLATE_OPTIONS,
   TONE_OPTIONS,
@@ -9,8 +10,10 @@ import {
 } from '../config';
 import { trackEvent } from '../analytics';
 import { clearRecentInvitations, getRecentInvitations, saveRecentInvitation } from '../history';
+import { isActivePro } from '../pro';
 import EmojiBackground from './EmojiBackground';
 import InvitationPreview from './InvitationPreview';
+import ProUpgradeCard from './ProUpgradeCard';
 import WhatsAppShare from './WhatsAppShare';
 
 const TODAY = new Date().toISOString().slice(0, 10);
@@ -29,6 +32,8 @@ const INITIAL_FORM = {
   locale: 'en',
   tone: 'romantic',
   customMessage: '',
+  dressCode: '',
+  specialInstructions: '',
   playfulNo: false,
   imageData: '',
   imageUrl: '',
@@ -92,6 +97,8 @@ function formFromInvitation(invitation) {
     locale: invitation.locale || INITIAL_FORM.locale,
     tone: invitation.tone || INITIAL_FORM.tone,
     customMessage: invitation.customMessage || '',
+    dressCode: invitation.dressCode || '',
+    specialInstructions: invitation.specialInstructions || '',
     playfulNo: Boolean(invitation.playfulNo),
     imageUrl: invitation.img || '',
     dateMode: invitation.dateMode || INITIAL_FORM.dateMode,
@@ -102,8 +109,10 @@ function formFromInvitation(invitation) {
 export default function GeneratorPage({ initialData = null, editId = '', editToken = '' }) {
   const editMode = Boolean(editId && editToken);
   const [form, setForm] = useState(() => (initialData ? formFromInvitation(initialData) : { ...INITIAL_FORM, dateOptions: INITIAL_FORM.dateOptions.map((option) => ({ ...option })) }));
+  const [isPro, setIsPro] = useState(() => isActivePro(initialData?.pro));
   const [step, setStep] = useState(1);
   const [generatedLink, setGeneratedLink] = useState('');
+  const [invitationId, setInvitationId] = useState(editId);
   const [statusLink, setStatusLink] = useState('');
   const [manageToken, setManageToken] = useState(editToken);
   const [emailStatus, setEmailStatus] = useState('');
@@ -134,6 +143,15 @@ export default function GeneratorPage({ initialData = null, editId = '', editTok
       )),
     }));
     if (error) setError('');
+  };
+
+  const addDateOption = () => {
+    setForm((previous) => ({
+      ...previous,
+      dateOptions: previous.dateOptions.length < 5
+        ? [...previous.dateOptions, { date: '', time: '' }]
+        : previous.dateOptions,
+    }));
   };
 
   const handleFileChange = async (event) => {
@@ -208,6 +226,8 @@ export default function GeneratorPage({ initialData = null, editId = '', editTok
           locale: form.locale,
           tone: form.tone,
           customMessage: form.customMessage,
+          dressCode: form.dressCode,
+          specialInstructions: form.specialInstructions,
           playfulNo: form.playfulNo,
           imageData: form.imageData,
           imageUrl: form.imageUrl,
@@ -229,8 +249,10 @@ export default function GeneratorPage({ initialData = null, editId = '', editTok
         ? `${baseUrl}?mode=status&id=${encodeURIComponent(invitationId)}&token=${encodeURIComponent(statusToken)}`
         : '';
       setGeneratedLink(link);
+      setInvitationId(invitationId);
       setStatusLink(privateStatusLink);
       setManageToken(statusToken);
+      setIsPro(isActivePro(data.pro));
       if (privateStatusLink) {
         setRecentInvitations(saveRecentInvitation({
           id: invitationId,
@@ -409,7 +431,9 @@ export default function GeneratorPage({ initialData = null, editId = '', editTok
                 <label htmlFor="template-choice">Invitation style</label>
                 <select id="template-choice" value={form.template} onChange={(event) => updateField('template', event.target.value)}>
                   {TEMPLATE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                  {isPro && PRO_TEMPLATE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                 </select>
+                {!isPro && <p className="pro-field-teaser">Pro unlocks Rose Gold and Aurora Night themes after you create the free invitation.</p>}
 
                 <div className="form-group color-picker-collapsible">
                   <label id="color-label">Theme color</label>
@@ -429,16 +453,37 @@ export default function GeneratorPage({ initialData = null, editId = '', editTok
                   )}
                 </div>
 
+                {isPro && (
+                  <div className="custom-color-field">
+                    <label htmlFor="custom-accent-color">Custom accent color</label>
+                    <div className="custom-color-control">
+                      <input id="custom-accent-color" type="color" value={form.color} onChange={(event) => updateField('color', event.target.value)} />
+                      <span>{form.color.toUpperCase()}</span>
+                    </div>
+                  </div>
+                )}
+
                 <label htmlFor="meal-choice">Meal</label>
                 <input id="meal-choice" type="text" value={form.meal} onChange={(event) => updateField('meal', event.target.value)} maxLength={100} />
 
                 <label htmlFor="place-choice">Location</label>
                 <input id="place-choice" type="text" value={form.place} onChange={(event) => updateField('place', event.target.value)} maxLength={160} />
 
+                {isPro ? (
+                  <>
+                    <label htmlFor="dress-code">Dress code <span className="optional">(optional)</span></label>
+                    <input id="dress-code" type="text" placeholder="e.g. Wear something red" value={form.dressCode} onChange={(event) => updateField('dressCode', event.target.value)} maxLength={120} />
+                    <label htmlFor="special-instructions">Planning note <span className="optional">(optional)</span></label>
+                    <textarea id="special-instructions" rows={2} placeholder="Parking tip, surprise detail, or anything they should know…" value={form.specialInstructions} onChange={(event) => updateField('specialInstructions', event.target.value)} maxLength={300} />
+                  </>
+                ) : (
+                  <p className="pro-field-teaser">Pro adds a dress code, planning note, and two more date options.</p>
+                )}
+
                 <label htmlFor="date-mode">Date planning</label>
                 <select id="date-mode" value={form.dateMode} onChange={(event) => updateField('dateMode', event.target.value)}>
                   <option value="recipient">Let them choose any date</option>
-                  <option value="suggestions">Suggest up to three dates</option>
+                  <option value="suggestions">Suggest up to {isPro ? 'five' : 'three'} dates</option>
                 </select>
 
                 {form.dateMode === 'suggestions' && (
@@ -451,6 +496,7 @@ export default function GeneratorPage({ initialData = null, editId = '', editTok
                         <input aria-label={`Time for option ${index + 1}`} type="time" value={option.time} onChange={(event) => updateDateOption(index, 'time', event.target.value)} />
                       </div>
                     ))}
+                    {isPro && form.dateOptions.length < 5 && <button type="button" className="text-button add-date-option" onClick={addDateOption}>＋ Add another date option</button>}
                   </div>
                 )}
 
@@ -538,6 +584,7 @@ export default function GeneratorPage({ initialData = null, editId = '', editTok
                 </div>
               )}
               <WhatsAppShare generatedUrl={generatedLink} crushName={form.crushName} myName={form.myName} />
+              {statusLink && <ProUpgradeCard invitationId={invitationId} manageToken={manageToken} senderEmail={form.senderEmail} isPro={isPro} />}
             </>
           )}
         </section>

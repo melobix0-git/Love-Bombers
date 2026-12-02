@@ -61,6 +61,7 @@ export default function CreatorStatusPage({
   dateMode = 'recipient',
   dateOptions = [],
   expiresAt,
+  pro = null,
 }) {
   const [copied, setCopied] = useState(false);
   const themeColor = /^#[0-9a-f]{6}$/i.test(color) ? color : '#800020';
@@ -96,6 +97,7 @@ export default function CreatorStatusPage({
           <div><span>🍛 Meal</span><strong>{meal}</strong></div>
           <div><span>📍 Location</span><strong>{place}</strong></div>
           {dateMode === 'suggestions' && <div><span>🗓️ Options</span><strong>{dateOptions.length} suggested</strong></div>}
+          {pro?.active && <div><span>✨ Pro</span><strong>{pro.plan === 'creator' ? 'Creator plan' : 'Invitation unlocked'}</strong></div>}
           {expiresAt && <div><span>⌛ Link expires</span><strong>{new Date(expiresAt).toLocaleDateString()}</strong></div>}
         </div>
 

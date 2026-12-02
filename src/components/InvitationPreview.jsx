@@ -29,7 +29,9 @@ export default function InvitationPreview({ form, imagePreview }) {
         <div className="preview-details">
           <span>🍛 {form.meal || 'A meal together'}</span>
           <span>📍 {form.place || 'Somewhere special'}</span>
+          {form.dressCode && <span>👗 {form.dressCode}</span>}
         </div>
+        {form.specialInstructions && <p className="preview-options">💌 {form.specialInstructions}</p>}
 
         {form.dateMode === 'suggestions' && form.dateOptions.some((option) => option.date && option.time) && (
           <p className="preview-options">{form.dateOptions.filter((option) => option.date && option.time).length} date options included</p>

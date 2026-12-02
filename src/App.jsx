@@ -3,6 +3,7 @@ import { trackEvent } from './analytics';
 import Header from './components/Header';
 import CreatorStatusPage from './components/CreatorStatusPage';
 import GeneratorPage from './components/GeneratorPage';
+import PaymentReturnPage from './components/PaymentReturnPage';
 import ViewerPage from './components/ViewerPage';
 import './App.css';
 
@@ -11,13 +12,17 @@ function useQueryParams() {
     const params = new URLSearchParams(window.location.search);
     const id = params.get('id') || '';
     const explicitMode = params.get('mode');
-    const mode = explicitMode === 'status' ? 'status' : explicitMode === 'edit' ? 'edit' : explicitMode === 'view' || id ? 'view' : 'generate';
+    const isPaymentReturn = params.get('payment') === 'return';
+    const mode = isPaymentReturn ? 'payment' : explicitMode === 'status' ? 'status' : explicitMode === 'edit' ? 'edit' : explicitMode === 'view' || id ? 'view' : 'generate';
     const rawColor = params.get('color') || '#800020';
 
     return {
       id,
       mode,
       token: params.get('token') || '',
+      txRef: params.get('tx_ref') || '',
+      transactionId: params.get('transaction_id') || '',
+      paymentStatus: params.get('status') || '',
       crushName: params.get('crushName') || 'My Crush',
       myName: params.get('myName') || 'Someone special',
       color: rawColor.startsWith('#') ? rawColor : `#${rawColor}`,
@@ -53,11 +58,11 @@ function InvitationState({ title, message, action }) {
 export default function App() {
   const queryProps = useQueryParams();
   const [inviteData, setInviteData] = useState(null);
-  const [inviteState, setInviteState] = useState(queryProps.id ? 'loading' : 'ready');
+  const [inviteState, setInviteState] = useState(queryProps.id && queryProps.mode !== 'payment' ? 'loading' : 'ready');
   const [inviteErrorMessage, setInviteErrorMessage] = useState('');
 
   useEffect(() => {
-    if (!queryProps.id) return undefined;
+    if (!queryProps.id || queryProps.mode === 'payment') return undefined;
 
     const controller = new AbortController();
 
@@ -116,7 +121,7 @@ export default function App() {
       <a className="skip-link" href="#main-content">Skip to content</a>
       <Header />
       <main className="main-content" id="main-content">
-        {mergedProps.mode === 'status' ? <CreatorStatusPage {...mergedProps} /> : mergedProps.mode === 'edit' ? <GeneratorPage initialData={inviteData} editId={mergedProps.id} editToken={mergedProps.token} /> : mergedProps.mode === 'view' ? <ViewerPage {...mergedProps} /> : <GeneratorPage />}
+        {mergedProps.mode === 'payment' ? <PaymentReturnPage {...mergedProps} /> : mergedProps.mode === 'status' ? <CreatorStatusPage {...mergedProps} /> : mergedProps.mode === 'edit' ? <GeneratorPage initialData={inviteData} editId={mergedProps.id} editToken={mergedProps.token} /> : mergedProps.mode === 'view' ? <ViewerPage {...mergedProps} /> : <GeneratorPage />}
       </main>
     </div>
   );

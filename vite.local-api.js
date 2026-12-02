@@ -1,5 +1,6 @@
 import healthHandler from './api/health.js';
 import invitationHandler from './api/invitations.js';
+import paymentHandler from './api/payments.js';
 
 function createResponseAdapter(response) {
   return {
@@ -49,16 +50,19 @@ export function localInvitationApi() {
       server.middlewares.use('/api/health', async (request, response) => {
         await healthHandler(request, createResponseAdapter(response));
       });
-      server.middlewares.use('/api/invitations', async (request, response) => {
+      const handleJsonApi = (handler) => async (request, response) => {
         try {
           request.body = await readBody(request);
-          await invitationHandler(request, createResponseAdapter(response));
+          await handler(request, createResponseAdapter(response));
         } catch (error) {
           response.statusCode = 400;
           response.setHeader('Content-Type', 'application/json; charset=utf-8');
           response.end(JSON.stringify({ error: error.message || 'Request failed.' }));
         }
-      });
+      };
+
+      server.middlewares.use('/api/invitations', handleJsonApi(invitationHandler));
+      server.middlewares.use('/api/payments', handleJsonApi(paymentHandler));
     },
   };
 }

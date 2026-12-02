@@ -46,6 +46,11 @@ export const TEMPLATE_OPTIONS = [
   { value: 'sunset', label: 'Sunset warmth' },
 ];
 
+export const PRO_TEMPLATE_OPTIONS = [
+  { value: 'rose_gold', label: 'Rose gold ✨' },
+  { value: 'aurora', label: 'Aurora night 🌌' },
+];
+
 export function getForegroundForColor(hex) {
   const knownColor = COLOR_OPTIONS.find((color) => color.hex.toLowerCase() === (hex || '').toLowerCase());
   if (knownColor) return knownColor.foreground;

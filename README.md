@@ -30,6 +30,11 @@ Copy `.env.example` to `.env` and fill in server-side values:
 - `RESEND_API_KEY` and `RESEND_FROM_EMAIL` — optional Resend delivery for direct invitation emails and automatic sender response notifications. Both are required for server-side delivery.
 - `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` — durable invitation storage in production.
 - `INVITATION_TTL_DAYS` — invitation retention period, defaulting to 30 days.
+- `FLW_SECRET_KEY` and `FLW_WEBHOOK_HASH` — server-only Flutterwave credentials for checkout verification and webhooks.
+- `PAYMENT_CURRENCY` — three-letter payment currency, defaulting to `NGN`.
+- `PRO_INVITATION_AMOUNT` and `PRO_CREATOR_MONTHLY_AMOUNT` — server-side Pro prices; set these deliberately for your currency.
+- `PRO_INVITATION_ACCESS_DAYS` and `PRO_CREATOR_ACCESS_DAYS` — entitlement windows after verified payment.
+- `FLW_PAYMENT_PLAN_CREATOR` — Flutterwave payment-plan ID for the recurring creator plan.
 - `ALLOW_EPHEMERAL_STORAGE=true` — local-only in-memory storage for development. Do not use this in production.
 
 Never commit `.env` or credentials.
@@ -47,6 +52,8 @@ Never commit `.env` or credentials.
 - Resend invitation delivery when a recipient email is provided, with a mail-app fallback
 - Automatic Resend notifications to the sender when a response is saved
 - Local browser history with a clear-history control
+- Optional Pro upgrade: premium themes, custom accent colors, planning notes, and up to five date options
+- Flutterwave one-time invitation unlocks and recurring creator plans with server-side verification
 
 ## Production setup checklist
 
@@ -56,11 +63,13 @@ Never commit `.env` or credentials.
 4. Set `APP_URL` to the final HTTPS domain.
 5. If enabling photo file uploads, create an ImgBB key and save it only as the server-side `IMGBB_API_KEY` variable.
 6. If enabling automatic email, create a Resend project, verify a sending domain, and add `RESEND_API_KEY` and `RESEND_FROM_EMAIL`.
-7. Leave `ALLOW_EPHEMERAL_STORAGE` unset or false in production.
-8. Enable Vercel Web Analytics if you want the custom funnel events collected.
-9. Check `https://your-domain.example/api/health`; it should report `storage.provider` as `upstash` and `storage.connected` as `true`.
-10. Test invitation creation, public links, private status links, edit links, expiry, direct recipient email, sender response email, WhatsApp, social previews, and Google Calendar on the deployed domain.
-11. Revoke the old ImgBB credential that was previously committed to repository history.
+7. If enabling Pro, create the Flutterwave one-time and recurring plans, set the prices and plan ID, add `FLW_SECRET_KEY` and `FLW_WEBHOOK_HASH`, and point the Flutterwave webhook to `/api/payments`.
+8. Leave `ALLOW_EPHEMERAL_STORAGE` unset or false in production.
+9. Enable Vercel Web Analytics if you want the custom funnel events collected.
+10. Check `https://your-domain.example/api/health`; it should report `storage.provider` as `upstash` and show the intended email and payment configuration.
+11. Test the free flow first: invitation creation, public links, private status links, edit links, expiry, direct recipient email, sender response email, WhatsApp, social previews, and Google Calendar.
+12. Then test one-time checkout, recurring checkout, Flutterwave redirect verification, webhook replay/idempotency, and Pro editing on the deployed domain.
+13. Revoke the old ImgBB credential that was previously committed to repository history.
 
 WhatsApp currently uses click-to-chat links. Fully automatic WhatsApp notifications require a Meta WhatsApp Cloud API or Twilio account, approved message templates, and webhook handling; those are not required for the current flow.
 

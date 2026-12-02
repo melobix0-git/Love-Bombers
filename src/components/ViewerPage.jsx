@@ -49,6 +49,8 @@ export default function ViewerPage({
   color = '#800020',
   meal = 'A meal together',
   place = 'Somewhere special',
+  dressCode = '',
+  specialInstructions = '',
   img = '',
   sound = 'romantic_chime',
   template = 'classic',
@@ -299,6 +301,12 @@ export default function ViewerPage({
             <div className="detail-chip"><span className="chip-icon">📅</span><div><span className="chip-label">Date</span><strong className="chip-value">{formatLocalDate(form.date)}</strong></div></div>
             <div className="detail-chip"><span className="chip-icon">⏰</span><div><span className="chip-label">Time</span><strong className="chip-value">{form.time}</strong></div></div>
           </div>
+          {(dressCode || specialInstructions) && (
+            <div className="pro-planning-notes">
+              {dressCode && <p><strong>👗 Dress code:</strong> {dressCode}</p>}
+              {specialInstructions && <p><strong>💌 Planning note:</strong> {specialInstructions}</p>}
+            </div>
+          )}
 
           <a href={getCalendarLink()} onClick={() => trackEvent('calendar_added', { dateMode })} target="_blank" rel="noopener noreferrer" className="btn calendar-btn" style={{ backgroundColor: themeColor, color: foregroundColor }}>
             📅 Add to Google Calendar

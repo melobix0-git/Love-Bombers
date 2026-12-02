@@ -1,4 +1,5 @@
 import { getEmailStatus } from './_email.js';
+import { getPaymentStatus } from './_payment.js';
 import { checkStorage, StorageNotConfiguredError } from './_storage.js';
 
 export default async function handler(req, res) {
@@ -15,6 +16,7 @@ export default async function handler(req, res) {
       ok: true,
       storage,
       email: getEmailStatus(),
+      payment: getPaymentStatus(),
       timestamp: new Date().toISOString(),
     });
   } catch (error) {
@@ -23,6 +25,7 @@ export default async function handler(req, res) {
         ok: false,
         code: 'STORAGE_NOT_CONFIGURED',
         email: getEmailStatus(),
+        payment: getPaymentStatus(),
         error: 'Durable invitation storage is not configured.',
       });
     }
@@ -32,6 +35,7 @@ export default async function handler(req, res) {
       ok: false,
       code: 'STORAGE_UNAVAILABLE',
       email: getEmailStatus(),
+      payment: getPaymentStatus(),
       error: 'Storage is unavailable.',
     });
   }
